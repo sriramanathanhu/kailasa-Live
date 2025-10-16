@@ -1,0 +1,209 @@
+// Prisma schema for KAILASA Live
+// Database: PostgreSQL 15+
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model for authentication and authorization
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique @db.VarChar(50)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         UserRole @default(OPERATOR)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  auditLogs AuditLog[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  OPERATOR
+}
+
+// Server model for Nimble Streamer instances
+model Server {
+  id                   String           @id @default(uuid())
+  name                 String           @db.VarChar(100)
+  hostname             String           @db.VarChar(255)
+  port                 Int
+  credentialsEncrypted String           @map("credentials_encrypted")
+  connectionStatus     ConnectionStatus @default(PENDING) @map("connection_status")
+  lastHealthCheck      DateTime?        @map("last_health_check")
+  healthCheckError     String?          @map("health_check_error")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  applications Application[]
+  auditLogs    AuditLog[]
+
+  @@map("servers")
+}
+
+enum ConnectionStatus {
+  PENDING
+  CONNECTED
+  DISCONNECTED
+  ERROR
+}
+
+// Application model for streaming applications on a server
+model Application {
+  id          String   @id @default(uuid())
+  serverId    String   @map("server_id")
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  server    Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  streams   Stream[]
+  auditLogs AuditLog[]
+
+  @@unique([serverId, name])
+  @@map("applications")
+}
+
+// Stream model for individual streams within an application
+model Stream {
+  id            String     @id @default(uuid())
+  applicationId String     @map("application_id")
+  name          String     @db.VarChar(100)
+  type          StreamType
+  status        StreamStatus @default(INACTIVE)
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  application             Application              @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  ingestConfiguration     IngestConfiguration?
+  publishingCredentials   PublishingCredentials?
+  routes                  Route[]
+  auditLogs               AuditLog[]
+
+  @@unique([applicationId, name])
+  @@map("streams")
+}
+
+enum StreamType {
+  INGEST
+  PUBLISH
+}
+
+enum StreamStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// Route model for ABR and transmuxing configurations
+model Route {
+  id           String     @id @default(uuid())
+  streamId     String     @map("stream_id")
+  name         String     @db.VarChar(100)
+  type         RouteType
+  sourceStream String?    @map("source_stream") @db.VarChar(100)
+  outputFormat String?    @map("output_format") @db.VarChar(50)
+  bitrateKbps  Int?       @map("bitrate_kbps")
+  resolution   String?    @db.VarChar(20)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  stream    Stream     @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  auditLogs AuditLog[]
+
+  @@map("routes")
+}
+
+enum RouteType {
+  ABR
+  TRANSMUX
+}
+
+// IngestConfiguration model for ingest stream settings
+model IngestConfiguration {
+  id                  String  @id @default(uuid())
+  streamId            String  @unique @map("stream_id")
+  protocol            String  @db.VarChar(20)
+  port                Int?
+  mountPoint          String? @map("mount_point") @db.VarChar(255)
+  requireAuth         Boolean @default(false) @map("require_auth")
+  allowedIpAddresses  String? @map("allowed_ip_addresses") @db.Text
+
+  // Relations
+  stream Stream @relation(fields: [streamId], references: [id], onDelete: Cascade)
+
+  @@map("ingest_configurations")
+}
+
+// PublishingCredentials model for publish stream authentication
+model PublishingCredentials {
+  id                 String   @id @default(uuid())
+  streamId           String   @unique @map("stream_id")
+  usernameEncrypted  String   @map("username_encrypted")
+  passwordEncrypted  String   @map("password_encrypted")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  stream Stream @relation(fields: [streamId], references: [id], onDelete: Cascade)
+
+  @@map("publishing_credentials")
+}
+
+// AuditLog model for tracking all configuration changes
+model AuditLog {
+  id            String      @id @default(uuid())
+  userId        String      @map("user_id")
+  entityType    EntityType  @map("entity_type")
+  entityId      String      @map("entity_id")
+  action        AuditAction
+  changesBefore Json?       @map("changes_before")
+  changesAfter  Json?       @map("changes_after")
+  ipAddress     String?     @map("ip_address") @db.VarChar(45)
+  userAgent     String?     @map("user_agent") @db.Text
+  timestamp     DateTime    @default(now())
+
+  // Relations
+  user        User         @relation(fields: [userId], references: [id])
+  server      Server?      @relation(fields: [entityId], references: [id], onDelete: Cascade, map: "audit_log_server_fkey")
+  application Application? @relation(fields: [entityId], references: [id], onDelete: Cascade, map: "audit_log_application_fkey")
+  stream      Stream?      @relation(fields: [entityId], references: [id], onDelete: Cascade, map: "audit_log_stream_fkey")
+  route       Route?       @relation(fields: [entityId], references: [id], onDelete: Cascade, map: "audit_log_route_fkey")
+
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@index([timestamp])
+  @@map("audit_logs")
+}
+
+enum EntityType {
+  SERVER
+  APPLICATION
+  STREAM
+  ROUTE
+  INGEST_CONFIG
+  CREDENTIALS
+  USER
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+}

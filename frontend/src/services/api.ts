@@ -1,0 +1,189 @@
+import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
+import type {
+  ApiResponse,
+  AuthResponse,
+  User,
+  UserCredentials,
+  Server,
+  ServerCreateInput,
+  ServerUpdateInput,
+} from '@shared/types';
+
+/**
+ * API Client Service
+ * Handles all HTTP requests to backend API
+ */
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+
+// Create axios instance
+const apiClient: AxiosInstance = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 10000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Request interceptor - add auth token
+apiClient.interceptors.request.use(
+  (config: InternalAxiosRequestConfig) => {
+    const token = localStorage.getItem('authToken');
+    if (token && config.headers) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Response interceptor - handle errors
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError<ApiResponse>) => {
+    if (error.response?.status === 401) {
+      // Unauthorized - clear token and redirect to login
+      localStorage.removeItem('authToken');
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+/**
+ * API error helper
+ */
+export function getErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const apiError = error.response?.data as ApiResponse;
+    return apiError?.error?.message || error.message || 'An error occurred';
+  }
+  return error instanceof Error ? error.message : 'An unknown error occurred';
+}
+
+// ============================================================================
+// Authentication API
+// ============================================================================
+
+export const authApi = {
+  /**
+   * Login with username and password
+   */
+  async login(credentials: UserCredentials): Promise<AuthResponse> {
+    const response = await apiClient.post<ApiResponse<AuthResponse>>(
+      '/api/auth/login',
+      credentials
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Logout current user
+   */
+  async logout(): Promise<void> {
+    await apiClient.post('/api/auth/logout');
+  },
+
+  /**
+   * Get current authenticated user
+   */
+  async getCurrentUser(): Promise<User> {
+    const response = await apiClient.get<ApiResponse<User>>('/api/auth/me');
+    return response.data.data!;
+  },
+
+  /**
+   * Verify token validity
+   */
+  async verifyToken(): Promise<{ valid: boolean; user: User }> {
+    const response = await apiClient.get<ApiResponse<{ valid: boolean; user: User }>>(
+      '/api/auth/verify'
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Change password
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await apiClient.post('/api/auth/change-password', {
+      currentPassword,
+      newPassword,
+    });
+  },
+};
+
+// ============================================================================
+// Server API
+// ============================================================================
+
+export const serverApi = {
+  /**
+   * Get all servers
+   */
+  async list(): Promise<Server[]> {
+    const response = await apiClient.get<ApiResponse<Server[]>>('/api/servers');
+    return response.data.data!;
+  },
+
+  /**
+   * Get server by ID
+   */
+  async getById(id: string): Promise<Server> {
+    const response = await apiClient.get<ApiResponse<Server>>(`/api/servers/${id}`);
+    return response.data.data!;
+  },
+
+  /**
+   * Create new server
+   */
+  async create(data: ServerCreateInput): Promise<Server> {
+    const response = await apiClient.post<ApiResponse<Server>>('/api/servers', data);
+    return response.data.data!;
+  },
+
+  /**
+   * Update server
+   */
+  async update(id: string, data: ServerUpdateInput): Promise<Server> {
+    const response = await apiClient.put<ApiResponse<Server>>(`/api/servers/${id}`, data);
+    return response.data.data!;
+  },
+
+  /**
+   * Delete server
+   */
+  async delete(id: string): Promise<void> {
+    await apiClient.delete(`/api/servers/${id}`);
+  },
+
+  /**
+   * Test server connection
+   */
+  async testConnection(id: string): Promise<{ success: boolean; message?: string }> {
+    const response = await apiClient.post<
+      ApiResponse<{ success: boolean; message?: string }>
+    >(`/api/servers/${id}/test-connection`);
+    return response.data.data!;
+  },
+};
+
+// ============================================================================
+// Health Check
+// ============================================================================
+
+export const healthApi = {
+  /**
+   * Check API health
+   */
+  async check(): Promise<{ status: string; timestamp: string }> {
+    const response = await apiClient.get<
+      ApiResponse<{ status: string; timestamp: string }>
+    >('/health');
+    return response.data.data!;
+  },
+};
+
+export default apiClient;

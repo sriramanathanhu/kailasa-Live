@@ -1,0 +1,27 @@
+[Unit]
+Description=KAILASA Live Backend API
+Documentation=https://github.com/your-org/kailasa_live
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/kailasa_live/backend
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /root/kailasa_live/backend/dist/index.js
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=kailasa-live
+
+# Security
+NoNewPrivileges=true
+PrivateTmp=true
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,56 @@
+# Caddy Configuration for KAILASA Live
+# Domain: live.ecitizen.media
+# Backend: localhost:3000
+# Frontend: localhost:5100 (Vite build served via Caddy)
+
+live.ecitizen.media {
+    # API requests proxied to backend
+    handle /api/* {
+        reverse_proxy localhost:3000
+    }
+
+    # Health check endpoint
+    handle /health {
+        reverse_proxy localhost:3000
+    }
+
+    # Version endpoint
+    handle /version {
+        reverse_proxy localhost:3000
+    }
+
+    # Frontend static files (after build)
+    handle {
+        root * /root/kailasa_live/frontend/dist
+        try_files {path} /index.html
+        file_server
+    }
+
+    # Security headers
+    header {
+        # Enable HSTS
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        # Prevent clickjacking
+        X-Frame-Options "DENY"
+        # Prevent MIME sniffing
+        X-Content-Type-Options "nosniff"
+        # XSS Protection
+        X-XSS-Protection "1; mode=block"
+        # Referrer Policy
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    # Logging
+    log {
+        output file /var/log/caddy/kailasa_live_access.log
+        format json
+    }
+
+    # Enable compression
+    encode gzip zstd
+
+    # TLS (automatic HTTPS with Let's Encrypt)
+    tls {
+        protocols tls1.2 tls1.3
+    }
+}

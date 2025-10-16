@@ -1,0 +1,1280 @@
+openapi: 3.0.3
+info:
+  title: KAILASA Live API
+  description: |
+    REST API for KAILASA Live - Streaming Management Platform for Nimble servers.
+
+    This API provides centralized management of Nimble streaming servers including:
+    - Server registration and monitoring
+    - Application management
+    - Stream configuration and monitoring
+    - Route management (pull/push/transmux)
+    - Multi-protocol ingest configuration
+    - Publishing credentials management
+
+    **Authentication**: All endpoints except /auth/* require JWT bearer token in Authorization header.
+  version: 1.0.0
+  contact:
+    name: KAILASA Live Support
+    email: support@kailasa.live
+
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Development server
+  - url: https://api.kailasa.live/v1
+    description: Production server
+
+tags:
+  - name: Authentication
+    description: User authentication endpoints
+  - name: Servers
+    description: Nimble server management
+  - name: Applications
+    description: Application management within servers
+  - name: Streams
+    description: Stream monitoring and configuration
+  - name: Routes
+    description: Route management (pull/push/transmux)
+  - name: Ingest
+    description: Protocol-specific ingest configuration
+  - name: Credentials
+    description: Publishing credentials management
+  - name: Monitoring
+    description: System health and status monitoring
+  - name: Audit
+    description: Audit log access
+
+security:
+  - BearerAuth: []
+
+paths:
+  # ===== Authentication =====
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Authenticate user and receive JWT token
+      security: []  # No auth required for login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                  example: admin
+                password:
+                  type: string
+                  format: password
+                  example: admin123
+      responses:
+        '200':
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    description: JWT bearer token
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get current user profile
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Servers =====
+  /servers:
+    get:
+      tags: [Servers]
+      summary: List all registered servers
+      parameters:
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/ConnectionStatus'
+          description: Filter by connection status
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: List of servers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  servers:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Server'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [Servers]
+      summary: Register a new Nimble server
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServerCreate'
+      responses:
+        '201':
+          description: Server registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Server'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Server with same hostname:port already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /servers/{serverId}:
+    parameters:
+      - $ref: '#/components/parameters/ServerIdParam'
+
+    get:
+      tags: [Servers]
+      summary: Get server details
+      responses:
+        '200':
+          description: Server details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Servers]
+      summary: Update server configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServerUpdate'
+      responses:
+        '200':
+          description: Server updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Server'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [Servers]
+      summary: Delete server
+      description: Server can only be deleted if no applications or routes exist
+      responses:
+        '204':
+          description: Server deleted successfully
+        '400':
+          description: Server has applications or routes (cannot delete)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /servers/{serverId}/validate:
+    parameters:
+      - $ref: '#/components/parameters/ServerIdParam'
+
+    post:
+      tags: [Servers]
+      summary: Validate server connectivity
+      responses:
+        '200':
+          description: Connection validation result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connected:
+                    type: boolean
+                  nimbleVersion:
+                    type: string
+                    nullable: true
+                  errorMessage:
+                    type: string
+                    nullable: true
+
+  # ===== Applications =====
+  /servers/{serverId}/applications:
+    parameters:
+      - $ref: '#/components/parameters/ServerIdParam'
+
+    get:
+      tags: [Applications]
+      summary: List applications for a server
+      responses:
+        '200':
+          description: List of applications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  applications:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Application'
+
+    post:
+      tags: [Applications]
+      summary: Create new application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreate'
+      responses:
+        '201':
+          description: Application created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Application name or path already exists on this server
+
+  /applications/{applicationId}:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationIdParam'
+
+    get:
+      tags: [Applications]
+      summary: Get application details
+      responses:
+        '200':
+          description: Application details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Applications]
+      summary: Update application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationUpdate'
+      responses:
+        '200':
+          description: Application updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+
+    delete:
+      tags: [Applications]
+      summary: Delete application
+      description: Application can only be deleted if no active streams exist
+      responses:
+        '204':
+          description: Application deleted successfully
+        '400':
+          description: Application has active streams (cannot delete)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ===== Streams =====
+  /applications/{applicationId}/streams:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationIdParam'
+
+    get:
+      tags: [Streams]
+      summary: List streams for an application
+      parameters:
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/StreamStatus'
+      responses:
+        '200':
+          description: List of streams
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  streams:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Stream'
+
+    post:
+      tags: [Streams]
+      summary: Create new stream
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamCreate'
+      responses:
+        '201':
+          description: Stream created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stream'
+
+  /streams/{streamId}:
+    parameters:
+      - $ref: '#/components/parameters/StreamIdParam'
+
+    get:
+      tags: [Streams]
+      summary: Get stream details
+      responses:
+        '200':
+          description: Stream details with metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamDetail'
+
+    put:
+      tags: [Streams]
+      summary: Update stream configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamUpdate'
+      responses:
+        '200':
+          description: Stream updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stream'
+
+    delete:
+      tags: [Streams]
+      summary: Delete stream
+      description: Terminates active connections gracefully
+      responses:
+        '204':
+          description: Stream deleted successfully
+
+  # ===== Routes =====
+  /streams/{streamId}/routes:
+    parameters:
+      - $ref: '#/components/parameters/StreamIdParam'
+
+    get:
+      tags: [Routes]
+      summary: List routes for a stream
+      responses:
+        '200':
+          description: List of routes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  routes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Route'
+
+    post:
+      tags: [Routes]
+      summary: Create new route
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteCreate'
+      responses:
+        '201':
+          description: Route created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Route'
+
+  /routes/{routeId}:
+    parameters:
+      - $ref: '#/components/parameters/RouteIdParam'
+
+    get:
+      tags: [Routes]
+      summary: Get route details
+      responses:
+        '200':
+          description: Route details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Route'
+
+    put:
+      tags: [Routes]
+      summary: Update route
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteUpdate'
+      responses:
+        '200':
+          description: Route updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Route'
+
+    delete:
+      tags: [Routes]
+      summary: Delete route
+      description: Stops streaming operation and removes configuration
+      responses:
+        '204':
+          description: Route deleted successfully
+
+  # ===== Ingest Configuration =====
+  /streams/{streamId}/ingest:
+    parameters:
+      - $ref: '#/components/parameters/StreamIdParam'
+
+    get:
+      tags: [Ingest]
+      summary: Get ingest configuration
+      responses:
+        '200':
+          description: Ingest configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestConfig'
+
+    put:
+      tags: [Ingest]
+      summary: Update ingest configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestConfigUpdate'
+      responses:
+        '200':
+          description: Ingest configuration updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestConfig'
+
+  # ===== Publishing Credentials =====
+  /applications/{applicationId}/credentials:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationIdParam'
+
+    get:
+      tags: [Credentials]
+      summary: Get application-level publishing credentials
+      responses:
+        '200':
+          description: Publishing credentials (passwords masked)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishingCredentials'
+
+    put:
+      tags: [Credentials]
+      summary: Set application-level publishing credentials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialsUpdate'
+      responses:
+        '200':
+          description: Credentials updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishingCredentials'
+
+  /streams/{streamId}/credentials:
+    parameters:
+      - $ref: '#/components/parameters/StreamIdParam'
+
+    get:
+      tags: [Credentials]
+      summary: Get stream-level publishing credentials
+      responses:
+        '200':
+          description: Publishing credentials (passwords masked)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishingCredentials'
+
+    put:
+      tags: [Credentials]
+      summary: Set stream-level publishing credentials
+      description: Overrides application-level credentials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialsUpdate'
+      responses:
+        '200':
+          description: Credentials updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishingCredentials'
+
+  # ===== Monitoring =====
+  /dashboard:
+    get:
+      tags: [Monitoring]
+      summary: Get system-wide dashboard metrics
+      responses:
+        '200':
+          description: Dashboard metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+
+  /health:
+    get:
+      tags: [Monitoring]
+      summary: Health check endpoint
+      security: []  # No auth required
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /events/status:
+    get:
+      tags: [Monitoring]
+      summary: Server-Sent Events stream for real-time status updates
+      description: Subscribe to real-time status updates for servers, applications, and streams
+      responses:
+        '200':
+          description: SSE connection established
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                example: |
+                  event: server_status
+                  data: {"serverId": "abc-123", "status": "online"}
+
+                  event: stream_status
+                  data: {"streamId": "xyz-789", "status": "active", "viewerCount": 42}
+
+  # ===== Audit Logs =====
+  /audit:
+    get:
+      tags: [Audit]
+      summary: Get audit log entries
+      parameters:
+        - in: query
+          name: entity
+          schema:
+            type: string
+            enum: [server, application, stream, route, credentials]
+        - in: query
+          name: entityId
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: userId
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: startDate
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: endDate
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditLog'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+
+# ===== Components =====
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ServerIdParam:
+      name: serverId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    ApplicationIdParam:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    StreamIdParam:
+      name: streamId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    RouteIdParam:
+      name: routeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  schemas:
+    # ===== User =====
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRole'
+        lastLogin:
+          type: string
+          format: date-time
+          nullable: true
+
+    UserRole:
+      type: string
+      enum: [ADMIN, OPERATOR, VIEWER]
+
+    # ===== Server =====
+    Server:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        hostname:
+          type: string
+        port:
+          type: integer
+        connectionStatus:
+          $ref: '#/components/schemas/ConnectionStatus'
+        lastContact:
+          type: string
+          format: date-time
+          nullable: true
+        nimbleVersion:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ServerDetail:
+      allOf:
+        - $ref: '#/components/schemas/Server'
+        - type: object
+          properties:
+            resourceMetrics:
+              type: object
+              nullable: true
+            applications:
+              type: array
+              items:
+                $ref: '#/components/schemas/Application'
+
+    ServerCreate:
+      type: object
+      required: [name, hostname, port, username, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        hostname:
+          type: string
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+
+    ServerUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        hostname:
+          type: string
+        port:
+          type: integer
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+
+    ConnectionStatus:
+      type: string
+      enum: [ONLINE, OFFLINE, PENDING, ERROR]
+
+    # ===== Application =====
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        serverId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        path:
+          type: string
+        description:
+          type: string
+          nullable: true
+        enabled:
+          type: boolean
+        streamCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ApplicationDetail:
+      allOf:
+        - $ref: '#/components/schemas/Application'
+        - type: object
+          properties:
+            streams:
+              type: array
+              items:
+                $ref: '#/components/schemas/Stream'
+
+    ApplicationCreate:
+      type: object
+      required: [name, path]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        path:
+          type: string
+          pattern: '^/.*'
+        description:
+          type: string
+        enabled:
+          type: boolean
+          default: true
+
+    ApplicationUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        description:
+          type: string
+        enabled:
+          type: boolean
+
+    # ===== Stream =====
+    Stream:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/StreamStatus'
+        viewerCount:
+          type: integer
+        bitrate:
+          type: integer
+          nullable: true
+        uptimeSeconds:
+          type: integer
+        ingestProtocol:
+          type: string
+          nullable: true
+        outputProtocols:
+          type: array
+          items:
+            type: string
+        connectionCount:
+          type: integer
+        bandwidthUsage:
+          type: integer
+          format: int64
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    StreamDetail:
+      allOf:
+        - $ref: '#/components/schemas/Stream'
+        - type: object
+          properties:
+            routes:
+              type: array
+              items:
+                $ref: '#/components/schemas/Route'
+            ingestConfig:
+              $ref: '#/components/schemas/IngestConfig'
+
+    StreamCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+    StreamUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/StreamStatus'
+
+    StreamStatus:
+      type: string
+      enum: [ACTIVE, INACTIVE]
+
+    # ===== Route =====
+    Route:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        streamId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/RouteType'
+        sourceUrl:
+          type: string
+          nullable: true
+        destinationUrl:
+          type: string
+          nullable: true
+        protocol:
+          type: string
+        enabled:
+          type: boolean
+        errorState:
+          $ref: '#/components/schemas/ErrorState'
+        errorMessage:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    RouteCreate:
+      type: object
+      required: [type, protocol]
+      properties:
+        type:
+          $ref: '#/components/schemas/RouteType'
+        sourceUrl:
+          type: string
+        destinationUrl:
+          type: string
+        protocol:
+          type: string
+          enum: [RTMP, RTSP, SRT, WebRTC]
+        enabled:
+          type: boolean
+          default: true
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+
+    RouteUpdate:
+      type: object
+      properties:
+        sourceUrl:
+          type: string
+        destinationUrl:
+          type: string
+        protocol:
+          type: string
+        enabled:
+          type: boolean
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+
+    RouteType:
+      type: string
+      enum: [PULL, PUSH, TRANSMUX]
+
+    ErrorState:
+      type: string
+      enum: [OK, ERROR, WARNING]
+
+    # ===== Ingest Configuration =====
+    IngestConfig:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        streamId:
+          type: string
+          format: uuid
+        rtmpEnabled:
+          type: boolean
+        rtspEnabled:
+          type: boolean
+        srtEnabled:
+          type: boolean
+        webrtcEnabled:
+          type: boolean
+        protocolSettings:
+          type: object
+          additionalProperties: true
+        endpoints:
+          type: object
+          additionalProperties:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    IngestConfigUpdate:
+      type: object
+      properties:
+        rtmpEnabled:
+          type: boolean
+        rtspEnabled:
+          type: boolean
+        srtEnabled:
+          type: boolean
+        webrtcEnabled:
+          type: boolean
+        protocolSettings:
+          type: object
+          additionalProperties: true
+
+    # ===== Publishing Credentials =====
+    PublishingCredentials:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope:
+          $ref: '#/components/schemas/CredentialScope'
+        username:
+          type: string
+        passwordMasked:
+          type: string
+          example: "********"
+        customHandlerUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CredentialsUpdate:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+        customHandlerUrl:
+          type: string
+
+    CredentialScope:
+      type: string
+      enum: [APPLICATION, STREAM]
+
+    # ===== Monitoring =====
+    Dashboard:
+      type: object
+      properties:
+        totalServers:
+          type: integer
+        onlineServers:
+          type: integer
+        offlineServers:
+          type: integer
+        totalApplications:
+          type: integer
+        totalStreams:
+          type: integer
+        activeStreams:
+          type: integer
+        errorCount:
+          type: integer
+        totalViewers:
+          type: integer
+        totalBandwidth:
+          type: integer
+          format: int64
+
+    # ===== Audit Log =====
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        serverId:
+          type: string
+          format: uuid
+          nullable: true
+        actionType:
+          type: string
+        targetEntity:
+          type: string
+        targetId:
+          type: string
+          format: uuid
+        beforeValue:
+          type: object
+          nullable: true
+        afterValue:
+          type: object
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+
+    # ===== Common =====
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Invalid request parameters
+              details:
+                field: name
+                issue: Name is required
+
+    Unauthorized:
+      description: Authentication required or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Invalid or expired token
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Server not found
