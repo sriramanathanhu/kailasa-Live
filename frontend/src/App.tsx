@@ -8,6 +8,7 @@ import { MainLayout } from './components/layout/MainLayout';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ServersPage } from './pages/ServersPage';
+import { ApplicationsPage } from './pages/ApplicationsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 /**
@@ -35,7 +36,7 @@ function App() {
           >
             <Route index element={<DashboardPage />} />
             <Route path="servers" element={<ServersPage />} />
-            <Route path="applications" element={<div>Applications (Coming Soon)</div>} />
+            <Route path="applications" element={<ApplicationsPage />} />
             <Route path="streams" element={<div>Streams (Coming Soon)</div>} />
             <Route path="monitoring" element={<div>Monitoring (Coming Soon)</div>} />
             <Route path="audit" element={<div>Audit Logs (Coming Soon)</div>} />

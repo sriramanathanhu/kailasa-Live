@@ -7,6 +7,9 @@ import type {
   Server,
   ServerCreateInput,
   ServerUpdateInput,
+  Application,
+  ApplicationCreateInput,
+  ApplicationUpdateInput,
 } from '@shared/types';
 
 /**
@@ -166,6 +169,75 @@ export const serverApi = {
     const response = await apiClient.post<
       ApiResponse<{ success: boolean; message?: string }>
     >(`/api/servers/${id}/test-connection`);
+    return response.data.data!;
+  },
+};
+
+// ============================================================================
+// Application API
+// ============================================================================
+
+export const applicationApi = {
+  /**
+   * Get all applications for a server
+   */
+  async listByServer(serverId: string): Promise<Application[]> {
+    const response = await apiClient.get<ApiResponse<Application[]>>(
+      `/api/applications/servers/${serverId}`
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Get application by ID
+   */
+  async getById(id: string): Promise<Application> {
+    const response = await apiClient.get<ApiResponse<Application>>(
+      `/api/applications/${id}`
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Create new application
+   */
+  async create(serverId: string, data: ApplicationCreateInput): Promise<Application> {
+    const response = await apiClient.post<ApiResponse<Application>>(
+      `/api/applications/servers/${serverId}`,
+      data
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Update application
+   */
+  async update(id: string, data: ApplicationUpdateInput): Promise<Application> {
+    const response = await apiClient.put<ApiResponse<Application>>(
+      `/api/applications/${id}`,
+      data
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Delete application
+   */
+  async delete(id: string): Promise<void> {
+    await apiClient.delete(`/api/applications/${id}`);
+  },
+
+  /**
+   * Get application statistics
+   */
+  async getStats(serverId?: string): Promise<{
+    total: number;
+    byStatus: Record<string, number>;
+  }> {
+    const params = serverId ? { serverId } : {};
+    const response = await apiClient.get<
+      ApiResponse<{ total: number; byStatus: Record<string, number> }>
+    >('/api/applications/stats', { params });
     return response.data.data!;
   },
 };
