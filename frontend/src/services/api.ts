@@ -10,6 +10,9 @@ import type {
   Application,
   ApplicationCreateInput,
   ApplicationUpdateInput,
+  Stream,
+  StreamCreateInput,
+  StreamUpdateInput,
 } from '@shared/types';
 
 /**
@@ -238,6 +241,75 @@ export const applicationApi = {
     const response = await apiClient.get<
       ApiResponse<{ total: number; byStatus: Record<string, number> }>
     >('/api/applications/stats', { params });
+    return response.data.data!;
+  },
+};
+
+// ============================================================================
+// Stream API
+// ============================================================================
+
+export const streamApi = {
+  /**
+   * Get all streams for an application
+   */
+  async listByApplication(applicationId: string): Promise<Stream[]> {
+    const response = await apiClient.get<ApiResponse<Stream[]>>(
+      `/api/streams/applications/${applicationId}`
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Get stream by ID
+   */
+  async getById(id: string): Promise<Stream> {
+    const response = await apiClient.get<ApiResponse<Stream>>(`/api/streams/${id}`);
+    return response.data.data!;
+  },
+
+  /**
+   * Create new stream
+   */
+  async create(applicationId: string, data: StreamCreateInput): Promise<Stream> {
+    const response = await apiClient.post<ApiResponse<Stream>>(
+      `/api/streams/applications/${applicationId}`,
+      data
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Update stream
+   */
+  async update(id: string, data: StreamUpdateInput): Promise<Stream> {
+    const response = await apiClient.put<ApiResponse<Stream>>(`/api/streams/${id}`, data);
+    return response.data.data!;
+  },
+
+  /**
+   * Delete stream
+   */
+  async delete(id: string): Promise<void> {
+    await apiClient.delete(`/api/streams/${id}`);
+  },
+
+  /**
+   * Get stream statistics
+   */
+  async getStats(applicationId?: string): Promise<{
+    total: number;
+    byStatus: Record<string, number>;
+    byType: Record<string, number>;
+  }> {
+    const params = applicationId ? { applicationId } : {};
+    const response = await apiClient.get<
+      ApiResponse<{
+        total: number;
+        byStatus: Record<string, number>;
+        byType: Record<string, number>;
+      }>
+    >('/api/streams/stats', { params });
     return response.data.data!;
   },
 };

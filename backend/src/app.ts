@@ -10,6 +10,7 @@ import {
 import authRoutes from './routes/authRoutes';
 import serverRoutes from './routes/serverRoutes';
 import applicationRoutes from './routes/applicationRoutes';
+import streamRoutes from './routes/streamRoutes';
 
 /**
  * Express Application Setup
@@ -69,6 +70,7 @@ export function createApp(): Application {
   app.use('/api/auth', authRoutes);
   app.use('/api/servers', serverRoutes);
   app.use('/api/applications', applicationRoutes);
+  app.use('/api/streams', streamRoutes);
 
   // 404 handler (must be after all routes)
   app.use(notFoundHandler);
