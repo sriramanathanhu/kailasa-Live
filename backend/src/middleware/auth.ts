@@ -163,3 +163,11 @@ export const requireAdmin = authorize(UserRole.ADMIN);
  * Require admin or operator role
  */
 export const requireOperator = authorize(UserRole.ADMIN, UserRole.OPERATOR);
+
+/**
+ * Require specific roles
+ * Alternative name for authorize function for convenience
+ */
+export function requireRole(allowedRoles: UserRole[]) {
+  return authorize(...allowedRoles);
+}

@@ -59,14 +59,21 @@ enum ConnectionStatus {
   ERROR
 }
 
+enum ApplicationStatus {
+  ACTIVE
+  INACTIVE
+  ERROR
+}
+
 // Application model for streaming applications on a server
 model Application {
-  id          String   @id @default(uuid())
-  serverId    String   @map("server_id")
-  name        String   @db.VarChar(100)
-  description String?  @db.Text
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id          String            @id @default(uuid())
+  serverId    String            @map("server_id")
+  name        String            @db.VarChar(100)
+  description String?           @db.Text
+  status      ApplicationStatus @default(INACTIVE)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
 
   // Relations
   server    Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
@@ -74,6 +81,8 @@ model Application {
   auditLogs AuditLog[]
 
   @@unique([serverId, name])
+  @@index([serverId])
+  @@index([status])
   @@map("applications")
 }
 

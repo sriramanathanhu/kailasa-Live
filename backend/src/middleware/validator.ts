@@ -174,3 +174,54 @@ export function validateUuidParam(paramName: string) {
     next();
   };
 }
+
+/**
+ * Simple request validation based on schema
+ * Alternative interface for validation
+ */
+export function validateRequest(schema: {
+  body?: Record<string, any>;
+  query?: Record<string, any>;
+  params?: Record<string, any>;
+}) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const errors: Array<{ field: string; message: string }> = [];
+
+    // Validate body
+    if (schema.body) {
+      for (const [field, rules] of Object.entries(schema.body)) {
+        const value = req.body[field];
+
+        if (rules.required && (value === undefined || value === null || value === '')) {
+          errors.push({ field, message: `${field} is required` });
+          continue;
+        }
+
+        if (value !== undefined && value !== null) {
+          if (rules.type === 'string' && typeof value !== 'string') {
+            errors.push({ field, message: `${field} must be a string` });
+          }
+          if (rules.type === 'number' && typeof value !== 'number') {
+            errors.push({ field, message: `${field} must be a number` });
+          }
+          if (rules.type === 'boolean' && typeof value !== 'boolean') {
+            errors.push({ field, message: `${field} must be a boolean` });
+          }
+          if (rules.minLength && typeof value === 'string' && value.length < rules.minLength) {
+            errors.push({ field, message: `${field} must be at least ${rules.minLength} characters` });
+          }
+          if (rules.maxLength && typeof value === 'string' && value.length > rules.maxLength) {
+            errors.push({ field, message: `${field} must be at most ${rules.maxLength} characters` });
+          }
+        }
+      }
+    }
+
+    if (errors.length > 0) {
+      next(validationError('Validation failed', { errors }));
+      return;
+    }
+
+    next();
+  };
+}

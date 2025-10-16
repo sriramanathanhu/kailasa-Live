@@ -19,6 +19,12 @@ export enum ConnectionStatus {
   ERROR = 'ERROR',
 }
 
+export enum ApplicationStatus {
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+  ERROR = 'ERROR',
+}
+
 export enum StreamType {
   INGEST = 'INGEST',
   PUBLISH = 'PUBLISH',
@@ -134,6 +140,7 @@ export interface Application extends BaseEntity {
   serverId: string;
   name: string;
   description: string | null;
+  status: ApplicationStatus;
 }
 
 export interface ApplicationCreateInput {
@@ -145,6 +152,7 @@ export interface ApplicationCreateInput {
 export interface ApplicationUpdateInput {
   name?: string;
   description?: string;
+  status?: ApplicationStatus;
 }
 
 export interface ApplicationWithServer extends Application {
