@@ -11,6 +11,10 @@ A web-based management platform for configuring and managing Nimble Streamer ser
 - **Real-time Monitoring**: Track connection status and health
 - **Secure Credentials**: Encrypted storage of server credentials
 - **Audit Logging**: Complete history of configuration changes
+- **🆕 Nimble Integration**: Automatic configuration sync with zero-downtime hot-reload
+- **🆕 Auto-Sync**: Database changes automatically propagate to Nimble servers
+- **🆕 Backup & Rollback**: Version control with one-click restore
+- **🆕 ABR Auto-Detection**: Intelligent adaptive bitrate ladder creation
 
 ## Technology Stack
 
@@ -154,11 +158,76 @@ kailasa_live/
 └── specs/               # Feature specifications
 ```
 
+## Nimble Streamer Integration
+
+KAILASA Live includes automatic Nimble Streamer configuration management with zero-downtime updates.
+
+### Key Features
+- ⚡ **Auto-Sync**: Database changes automatically propagate to Nimble servers
+- 📦 **Backup & Rollback**: Version control with one-click restore to any previous version
+- 🔐 **Secure SSH**: Private key authentication for configuration file transfers
+- 🎯 **ABR Auto-Detection**: Automatically creates adaptive bitrate ladders from stream names
+- ✅ **Validation**: Pre-upload configuration validation prevents errors
+- 📊 **Monitoring**: Real-time server statistics and active connection tracking
+
+### Quick Setup
+
+1. **Configure SSH Access** to your Nimble server:
+```bash
+ssh-keygen -t ed25519 -f /root/.ssh/nimble_ed25519 -N ""
+ssh-copy-id -i /root/.ssh/nimble_ed25519.pub nimble-user@nimble-server
+```
+
+2. **Add environment variables** to `backend/.env`:
+```env
+NIMBLE_SSH_HOST=your-nimble-server-ip
+NIMBLE_SSH_PORT=22
+NIMBLE_SSH_USER=nimble-manager
+NIMBLE_SSH_KEY_PATH=/root/.ssh/nimble_ed25519
+NIMBLE_HTTP_HOST=your-nimble-server-ip
+NIMBLE_HTTP_PORT=8082
+```
+
+3. **Run migrations**:
+```bash
+cd backend
+npx prisma migrate dev
+```
+
+4. **Test connectivity**:
+```bash
+# Via API
+curl https://live.ecitizen.media/api/nimble/:serverId/connectivity
+```
+
+### Automatic Workflow
+
+```
+Create/Update Application or Stream
+    ↓
+Automatic Sync Triggered (background)
+    ↓
+Configuration Generated & Validated
+    ↓
+Backup Created (rollback safety)
+    ↓
+Upload via SSH → Hot-Reload via HTTP
+    ↓
+Zero-Downtime Configuration Update ✓
+```
+
+### Documentation
+
+- **Complete Guide**: [docs/NIMBLE_INTEGRATION.md](docs/NIMBLE_INTEGRATION.md)
+- **API Reference**: Nimble endpoints at `/api/nimble/*`
+- **Frontend Components**: `src/components/nimble/`
+
 ## API Documentation
 
 API documentation is available via OpenAPI specification:
 - Specification: `specs/001-kailasa-live-streaming/contracts/openapi.yaml`
 - Interactive docs (when running): `http://localhost:3000/api-docs`
+- **Nimble API**: 10 endpoints for sync, rollback, monitoring, and statistics
 
 ## Testing
 
