@@ -40,6 +40,19 @@ export enum RouteType {
   TRANSMUX = 'TRANSMUX',
 }
 
+export enum RouteMode {
+  PULL = 'PULL',
+  PUSH = 'PUSH',
+}
+
+export enum SyncStatus {
+  PENDING = 'PENDING',
+  IN_PROGRESS = 'IN_PROGRESS',
+  SUCCESS = 'SUCCESS',
+  FAILED = 'FAILED',
+  ROLLED_BACK = 'ROLLED_BACK',
+}
+
 export enum EntityType {
   SERVER = 'SERVER',
   APPLICATION = 'APPLICATION',
@@ -371,3 +384,9 @@ export interface ValidationResult {
   valid: boolean;
   errors: ValidationError[];
 }
+
+// ============================================================================
+// Nimble Streamer Integration Types
+// ============================================================================
+
+export * from './nimble';

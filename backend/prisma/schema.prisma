@@ -46,8 +46,11 @@ model Server {
   updatedAt            DateTime         @updatedAt @map("updated_at")
 
   // Relations
-  applications Application[]
-  auditLogs    AuditLog[]
+  applications        Application[]
+  auditLogs           AuditLog[]
+  nimbleConfig        NimbleConfig?
+  nimbleConfigBackups NimbleConfigBackup[]
+  nimbleSyncLogs      NimbleSyncLog[]
 
   @@map("servers")
 }
@@ -76,7 +79,7 @@ model Application {
   updatedAt   DateTime          @updatedAt @map("updated_at")
 
   // Relations
-  server    Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  server    Server     @relation(fields: [serverId], references: [id], onDelete: Cascade)
   streams   Stream[]
   auditLogs AuditLog[]
 
@@ -88,20 +91,20 @@ model Application {
 
 // Stream model for individual streams within an application
 model Stream {
-  id            String     @id @default(uuid())
-  applicationId String     @map("application_id")
-  name          String     @db.VarChar(100)
+  id            String       @id @default(uuid())
+  applicationId String       @map("application_id")
+  name          String       @db.VarChar(100)
   type          StreamType
   status        StreamStatus @default(INACTIVE)
-  createdAt     DateTime   @default(now()) @map("created_at")
-  updatedAt     DateTime   @updatedAt @map("updated_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
 
   // Relations
-  application             Application              @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  ingestConfiguration     IngestConfiguration?
-  publishingCredentials   PublishingCredentials?
-  routes                  Route[]
-  auditLogs               AuditLog[]
+  application           Application            @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  ingestConfiguration   IngestConfiguration?
+  publishingCredentials PublishingCredentials?
+  routes                Route[]
+  auditLogs             AuditLog[]
 
   @@unique([applicationId, name])
   @@map("streams")
@@ -123,6 +126,8 @@ model Route {
   streamId     String     @map("stream_id")
   name         String     @db.VarChar(100)
   type         RouteType
+  mode         RouteMode? // pull or push
+  sourceUrl    String?    @map("source_url") @db.Text
   sourceStream String?    @map("source_stream") @db.VarChar(100)
   outputFormat String?    @map("output_format") @db.VarChar(50)
   bitrateKbps  Int?       @map("bitrate_kbps")
@@ -142,15 +147,20 @@ enum RouteType {
   TRANSMUX
 }
 
+enum RouteMode {
+  PULL
+  PUSH
+}
+
 // IngestConfiguration model for ingest stream settings
 model IngestConfiguration {
-  id                  String  @id @default(uuid())
-  streamId            String  @unique @map("stream_id")
-  protocol            String  @db.VarChar(20)
-  port                Int?
-  mountPoint          String? @map("mount_point") @db.VarChar(255)
-  requireAuth         Boolean @default(false) @map("require_auth")
-  allowedIpAddresses  String? @map("allowed_ip_addresses") @db.Text
+  id                 String  @id @default(uuid())
+  streamId           String  @unique @map("stream_id")
+  protocol           String  @db.VarChar(20)
+  port               Int?
+  mountPoint         String? @map("mount_point") @db.VarChar(255)
+  requireAuth        Boolean @default(false) @map("require_auth")
+  allowedIpAddresses String? @map("allowed_ip_addresses") @db.Text
 
   // Relations
   stream Stream @relation(fields: [streamId], references: [id], onDelete: Cascade)
@@ -160,12 +170,12 @@ model IngestConfiguration {
 
 // PublishingCredentials model for publish stream authentication
 model PublishingCredentials {
-  id                 String   @id @default(uuid())
-  streamId           String   @unique @map("stream_id")
-  usernameEncrypted  String   @map("username_encrypted")
-  passwordEncrypted  String   @map("password_encrypted")
-  createdAt          DateTime @default(now()) @map("created_at")
-  updatedAt          DateTime @updatedAt @map("updated_at")
+  id                String   @id @default(uuid())
+  streamId          String   @unique @map("stream_id")
+  usernameEncrypted String   @map("username_encrypted")
+  passwordEncrypted String   @map("password_encrypted")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
   // Relations
   stream Stream @relation(fields: [streamId], references: [id], onDelete: Cascade)
@@ -215,4 +225,67 @@ enum AuditAction {
   DELETE
   LOGIN
   LOGOUT
+}
+
+// Nimble Streamer Integration Models
+
+// NimbleConfig model - stores current active configuration
+model NimbleConfig {
+  id        String   @id @default(uuid())
+  serverId  String   @unique @map("server_id")
+  rulesConf Json     @map("rules_conf") // Serialized rules.conf JSON
+  version   Int      @default(1)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@map("nimble_configs")
+}
+
+// NimbleConfigBackup model - stores configuration history for rollback
+model NimbleConfigBackup {
+  id        String   @id @default(uuid())
+  serverId  String   @map("server_id")
+  rulesConf Json     @map("rules_conf")
+  version   Int
+  reason    String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId])
+  @@index([version])
+  @@map("nimble_config_backups")
+}
+
+// NimbleSyncLog model - tracks all sync operations
+model NimbleSyncLog {
+  id          String     @id @default(uuid())
+  serverId    String     @map("server_id")
+  action      String     @db.VarChar(50) // SYNC, RELOAD, ROLLBACK
+  status      SyncStatus @default(PENDING)
+  details     Json?
+  error       String?    @db.Text
+  startedAt   DateTime   @default(now()) @map("started_at")
+  completedAt DateTime?  @map("completed_at")
+
+  // Relations
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId])
+  @@index([status])
+  @@index([startedAt])
+  @@map("nimble_sync_logs")
+}
+
+enum SyncStatus {
+  PENDING
+  IN_PROGRESS
+  SUCCESS
+  FAILED
+  ROLLED_BACK
 }
