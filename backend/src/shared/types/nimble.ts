@@ -70,6 +70,30 @@ export interface NimbleServerStatus {
   memory_usage?: number;
 }
 
+export interface NimbleConnectionStats {
+  client_id: string;
+  app: string;
+  stream: string;
+  client_ip: string;
+  protocol: string;
+  bytes_in: number;
+  bytes_out: number;
+  duration: number;
+  connected_at: string;
+}
+
+export interface NimbleStreamStats {
+  app: string;
+  stream: string;
+  publishers: number;
+  subscribers: number;
+  bytes_in: number;
+  bytes_out: number;
+  bitrate_in: number;
+  bitrate_out: number;
+  uptime: number;
+}
+
 export interface NimbleLiveStream {
   app: string;
   stream: string;
