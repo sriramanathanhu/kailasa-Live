@@ -11,6 +11,7 @@ import authRoutes from './routes/authRoutes';
 import serverRoutes from './routes/serverRoutes';
 import applicationRoutes from './routes/applicationRoutes';
 import streamRoutes from './routes/streamRoutes';
+import nimbleRoutes from './routes/nimbleRoutes';
 
 /**
  * Express Application Setup
@@ -71,6 +72,7 @@ export function createApp(): Application {
   app.use('/api/servers', serverRoutes);
   app.use('/api/applications', applicationRoutes);
   app.use('/api/streams', streamRoutes);
+  app.use('/api/nimble', nimbleRoutes);
 
   // 404 handler (must be after all routes)
   app.use(notFoundHandler);
