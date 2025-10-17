@@ -2,6 +2,7 @@ import prisma from '../config/database';
 import { notFoundError, conflictError, validationError } from '../middleware/errorHandler';
 import { StreamType, StreamStatus, EntityType, AuditAction } from '../shared/types';
 import { createAuditLog } from './auditService';
+import { triggerAutoSyncBackground, isAutoSyncEnabled } from './nimbleAutoSync';
 import logger from '../utils/logger';
 
 /**
@@ -179,6 +180,12 @@ export async function createStream(
 
   logger.info('Stream created successfully', { streamId: stream.id });
 
+  // Trigger auto-sync to Nimble
+  const serverId = stream.application.serverId;
+  if (isAutoSyncEnabled(serverId)) {
+    triggerAutoSyncBackground(serverId, `Stream created: ${stream.name}`);
+  }
+
   return {
     id: stream.id,
     applicationId: stream.applicationId,
@@ -267,6 +274,12 @@ export async function updateStream(
 
   logger.info('Stream updated successfully', { streamId });
 
+  // Trigger auto-sync to Nimble
+  const serverId = updatedStream.application.serverId;
+  if (isAutoSyncEnabled(serverId)) {
+    triggerAutoSyncBackground(serverId, `Stream updated: ${updatedStream.name}`);
+  }
+
   return {
     id: updatedStream.id,
     applicationId: updatedStream.applicationId,
@@ -296,6 +309,7 @@ export async function deleteStream(
       routes: true,
       ingestConfiguration: true,
       publishingCredentials: true,
+      application: true,
     },
   });
 
@@ -333,6 +347,12 @@ export async function deleteStream(
   });
 
   logger.info('Stream deleted successfully', { streamId });
+
+  // Trigger auto-sync to Nimble
+  const serverId = stream.application.serverId;
+  if (isAutoSyncEnabled(serverId)) {
+    triggerAutoSyncBackground(serverId, `Stream deleted: ${stream.name}`);
+  }
 }
 
 /**

@@ -2,6 +2,7 @@ import prisma from '../config/database';
 import { notFoundError, conflictError, validationError } from '../middleware/errorHandler';
 import { ApplicationStatus, EntityType, AuditAction, StreamStatus } from '../shared/types';
 import { createAuditLog } from './auditService';
+import { triggerAutoSyncBackground, isAutoSyncEnabled } from './nimbleAutoSync';
 import logger from '../utils/logger';
 
 /**
@@ -135,6 +136,11 @@ export async function createApplication(
     createdBy: data.createdBy,
   });
 
+  // Trigger auto-sync to Nimble
+  if (isAutoSyncEnabled(data.serverId)) {
+    triggerAutoSyncBackground(data.serverId, `Application created: ${application.name}`);
+  }
+
   return {
     id: application.id,
     serverId: application.serverId,
@@ -216,6 +222,11 @@ export async function updateApplication(
     changes: data,
   });
 
+  // Trigger auto-sync to Nimble
+  if (isAutoSyncEnabled(updated.serverId)) {
+    triggerAutoSyncBackground(updated.serverId, `Application updated: ${updated.name}`);
+  }
+
   return {
     id: updated.id,
     serverId: updated.serverId,
@@ -282,6 +293,11 @@ export async function deleteApplication(
     applicationId,
     userId,
   });
+
+  // Trigger auto-sync to Nimble
+  if (isAutoSyncEnabled(appData.serverId)) {
+    triggerAutoSyncBackground(appData.serverId, `Application deleted: ${appData.name}`);
+  }
 }
 
 /**
