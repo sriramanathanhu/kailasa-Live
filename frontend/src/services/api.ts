@@ -14,6 +14,17 @@ import type {
   StreamCreateInput,
   StreamUpdateInput,
 } from '@shared/types';
+import type {
+  NimbleSyncResult,
+  NimbleSyncLog,
+  NimbleBackupVersion,
+  NimbleConfig,
+  NimbleServerStatus,
+  NimbleConnectionStats,
+  NimbleStreamStats,
+  NimbleConnectivityStatus,
+  NimbleComprehensiveStats,
+} from '@shared/types/nimble';
 
 /**
  * API Client Service
@@ -311,6 +322,112 @@ export const streamApi = {
       }>
     >('/api/streams/stats', { params });
     return response.data.data!;
+  },
+};
+
+// ============================================================================
+// Nimble Streamer Integration API
+// ============================================================================
+
+export const nimbleApi = {
+  /**
+   * Trigger configuration sync for a server
+   */
+  async sync(serverId: string): Promise<NimbleSyncResult> {
+    const response = await apiClient.post<NimbleSyncResult>(
+      `/api/nimble/${serverId}/sync`
+    );
+    return response.data;
+  },
+
+  /**
+   * Rollback to a previous configuration version
+   */
+  async rollback(serverId: string, version: number): Promise<NimbleSyncResult> {
+    const response = await apiClient.post<NimbleSyncResult>(
+      `/api/nimble/${serverId}/rollback`,
+      { version }
+    );
+    return response.data;
+  },
+
+  /**
+   * Get sync history for a server
+   */
+  async getSyncHistory(serverId: string, limit?: number): Promise<NimbleSyncLog[]> {
+    const params = limit ? { limit } : {};
+    const response = await apiClient.get<ApiResponse<NimbleSyncLog[]>>(
+      `/api/nimble/${serverId}/history`,
+      { params }
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Get available backup versions
+   */
+  async getBackups(serverId: string): Promise<NimbleBackupVersion[]> {
+    const response = await apiClient.get<ApiResponse<NimbleBackupVersion[]>>(
+      `/api/nimble/${serverId}/backups`
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Get current active configuration
+   */
+  async getConfig(serverId: string): Promise<NimbleConfig> {
+    const response = await apiClient.get<ApiResponse<NimbleConfig>>(
+      `/api/nimble/${serverId}/config`
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Get server status and statistics
+   */
+  async getStatus(serverId: string): Promise<NimbleComprehensiveStats> {
+    const response = await apiClient.get<ApiResponse<NimbleComprehensiveStats>>(
+      `/api/nimble/${serverId}/status`
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Test connectivity to Nimble server
+   */
+  async testConnectivity(serverId: string): Promise<NimbleConnectivityStatus> {
+    const response = await apiClient.get<ApiResponse<NimbleConnectivityStatus>>(
+      `/api/nimble/${serverId}/connectivity`
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Get stream statistics for a specific application
+   */
+  async getStreamStats(serverId: string, appName: string): Promise<NimbleStreamStats[]> {
+    const response = await apiClient.get<ApiResponse<NimbleStreamStats[]>>(
+      `/api/nimble/${serverId}/streams/${appName}`
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Get all active RTMP connections
+   */
+  async getConnections(serverId: string): Promise<NimbleConnectionStats[]> {
+    const response = await apiClient.get<ApiResponse<NimbleConnectionStats[]>>(
+      `/api/nimble/${serverId}/connections`
+    );
+    return response.data.data!;
+  },
+
+  /**
+   * Disconnect a specific RTMP client
+   */
+  async disconnectClient(serverId: string, clientId: string): Promise<void> {
+    await apiClient.post(`/api/nimble/${serverId}/disconnect/${clientId}`);
   },
 };
 
