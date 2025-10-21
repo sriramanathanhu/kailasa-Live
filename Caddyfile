@@ -21,7 +21,7 @@ live.ecitizen.media {
 
     # Frontend static files (after build)
     handle {
-        root * /root/kailasa_live/frontend/dist
+        root * /home/user/kailasa-Live/frontend/dist
         try_files {path} /index.html
         file_server
     }
