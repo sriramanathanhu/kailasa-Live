@@ -2,11 +2,13 @@ import { AppBar as MuiAppBar, Toolbar, IconButton, Typography, Box, Menu, MenuIt
 import MenuIcon from '@mui/icons-material/Menu';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { ServerSelector } from './ServerSelector';
 
 /**
  * AppBar Component
- * Top navigation bar with menu toggle and user menu
+ * Top navigation bar with menu toggle, server selector, and user menu
  */
 
 interface AppBarProps {
@@ -17,7 +19,11 @@ interface AppBarProps {
 
 export function AppBar({ sidebarOpen, onSidebarToggle, sidebarWidth }: AppBarProps) {
   const { user, logout } = useAuth();
+  const location = useLocation();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+
+  // Show server selector only on server context routes
+  const isServerContextRoute = location.pathname.startsWith('/servers/') && location.pathname.split('/').length > 3;
 
   const handleUserMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -62,6 +68,9 @@ export function AppBar({ sidebarOpen, onSidebarToggle, sidebarWidth }: AppBarPro
         </Typography>
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {/* Server selector - only shown on server context routes */}
+          {isServerContextRoute && <ServerSelector />}
+
           <Typography variant="body2">{user?.username}</Typography>
           <IconButton
             color="inherit"

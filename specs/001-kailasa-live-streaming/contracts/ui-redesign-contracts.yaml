@@ -1,0 +1,1110 @@
+openapi: 3.1.0
+info:
+  title: KAILASA Live - UI Redesign API Contracts
+  description: |
+    API contracts for WMSPanel-style navigation with dynamic forms.
+
+    This specification covers:
+    - Server context API (server list for dropdown)
+    - Global Settings CRUD
+    - Interfaces CRUD
+    - Pull Rules CRUD
+    - Republish Rules CRUD
+    - DVR Rules CRUD
+    - Form Schema metadata endpoints
+  version: 2.0.0
+  contact:
+    name: KAILASA Live Development Team
+
+servers:
+  - url: https://live.ecitizen.media/api
+    description: Production server
+  - url: http://localhost:3000/api
+    description: Development server
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Context
+    description: Server context operations for navigation dropdown
+  - name: Global Settings
+    description: System-wide streaming configuration
+  - name: Interfaces
+    description: Network interface management
+  - name: Pull Rules
+    description: Ingest from external sources
+  - name: Republish Rules
+    description: Push to external destinations
+  - name: DVR Rules
+    description: Stream recording configuration
+  - name: Form Schemas
+    description: Dynamic form metadata
+
+paths:
+  # ============================================================
+  # SERVER CONTEXT API
+  # ============================================================
+  /servers:
+    get:
+      tags: [Context]
+      summary: List all servers for context selector
+      description: Returns lightweight server list for dropdown selector in UI header
+      operationId: listServersForContext
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [online, offline, all]
+            default: all
+          description: Filter by connection status
+      responses:
+        '200':
+          description: Server list retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ServerContext'
+                  timestamp:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /servers/{serverId}/status:
+    get:
+      tags: [Context]
+      summary: Get server connection status
+      description: Returns real-time connection status for selected server
+      operationId: getServerStatus
+      parameters:
+        - $ref: '#/components/parameters/ServerIdPath'
+      responses:
+        '200':
+          description: Server status retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum: [online, offline, unknown]
+                      last_seen:
+                        type: string
+                        format: date-time
+                      version:
+                        type: string
+                        example: "8.10.5"
+                  timestamp:
+                    type: string
+                    format: date-time
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================
+  # GLOBAL SETTINGS API
+  # ============================================================
+  /servers/{serverId}/global-settings:
+    get:
+      tags: [Global Settings]
+      summary: Get global settings for server
+      description: Returns system-wide streaming configuration
+      operationId: getGlobalSettings
+      parameters:
+        - $ref: '#/components/parameters/ServerIdPath'
+      responses:
+        '200':
+          description: Global settings retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/GlobalSettings'
+                  timestamp:
+                    type: string
+                    format: date-time
+        '404':
+          description: Global settings not configured for this server
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags: [Global Settings]
+      summary: Update global settings
+      description: Updates system-wide streaming configuration for server
+      operationId: updateGlobalSettings
+      parameters:
+        - $ref: '#/components/parameters/ServerIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GlobalSettingsInput'
+      responses:
+        '200':
+          description: Global settings updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/GlobalSettings'
+                  timestamp:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /servers/{serverId}/global-settings/apply:
+    post:
+      tags: [Global Settings]
+      summary: Apply settings to multiple servers
+      description: Copies current server's global settings to other specified servers
+      operationId: applyGlobalSettings
+      parameters:
+        - $ref: '#/components/parameters/ServerIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target_server_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  minItems: 1
+                  description: List of server IDs to apply settings to
+              required:
+                - target_server_ids
+      responses:
+        '200':
+          description: Settings applied successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      applied_to:
+                        type: array
+                        items:
+                          type: string
+                          format: uuid
+                      failed:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            server_id:
+                              type: string
+                              format: uuid
+                            reason:
+                              type: string
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  # ============================================================
+  # INTERFACES API
+  # ============================================================
+  /servers/{serverId}/interfaces:
+    get:
+      tags: [Interfaces]
+      summary: List interfaces for server
+      description: Returns all network interface configurations
+      operationId: listInterfaces
+      parameters:
+        - $ref: '#/components/parameters/ServerIdPath'
+        - name: protocol
+          in: query
+          schema:
+            type: string
+            enum: [RTMP, RTSP, Icecast]
+          description: Filter by protocol
+      responses:
+        '200':
+          description: Interface list retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Interface'
+                  timestamp:
+                    type: string
+                    format: date-time
+
+    post:
+      tags: [Interfaces]
+      summary: Create interface
+      description: Creates new network interface configuration
+      operationId: createInterface
+      parameters:
+        - $ref: '#/components/parameters/ServerIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterfaceInput'
+      responses:
+        '201':
+          description: Interface created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Interface'
+                  timestamp:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  /interfaces/{interfaceId}:
+    get:
+      tags: [Interfaces]
+      summary: Get interface details
+      operationId: getInterface
+      parameters:
+        - $ref: '#/components/parameters/InterfaceIdPath'
+      responses:
+        '200':
+          description: Interface details retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Interface'
+                  timestamp:
+                    type: string
+                    format: date-time
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags: [Interfaces]
+      summary: Update interface
+      operationId: updateInterface
+      parameters:
+        - $ref: '#/components/parameters/InterfaceIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterfaceInput'
+      responses:
+        '200':
+          description: Interface updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Interface'
+                  timestamp:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+    delete:
+      tags: [Interfaces]
+      summary: Delete interface
+      operationId: deleteInterface
+      parameters:
+        - $ref: '#/components/parameters/InterfaceIdPath'
+      responses:
+        '204':
+          description: Interface deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================
+  # PULL RULES API
+  # ============================================================
+  /servers/{serverId}/pull-rules:
+    get:
+      tags: [Pull Rules]
+      summary: List pull rules for server
+      description: Returns all pull rule configurations with optional filtering
+      operationId: listPullRules
+      parameters:
+        - $ref: '#/components/parameters/ServerIdPath'
+        - name: application_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Filter by application
+        - name: enabled
+          in: query
+          schema:
+            type: boolean
+          description: Filter by enabled status
+      responses:
+        '200':
+          description: Pull rules list retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PullRule'
+                  timestamp:
+                    type: string
+                    format: date-time
+
+    post:
+      tags: [Pull Rules]
+      summary: Create pull rule
+      description: Creates new pull rule for ingesting external streams
+      operationId: createPullRule
+      parameters:
+        - $ref: '#/components/parameters/ServerIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PullRuleInput'
+      responses:
+        '201':
+          description: Pull rule created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/PullRule'
+                  timestamp:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /pull-rules/{pullRuleId}:
+    get:
+      tags: [Pull Rules]
+      summary: Get pull rule details
+      operationId: getPullRule
+      parameters:
+        - $ref: '#/components/parameters/PullRuleIdPath'
+      responses:
+        '200':
+          description: Pull rule details retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/PullRule'
+                  timestamp:
+                    type: string
+                    format: date-time
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags: [Pull Rules]
+      summary: Update pull rule
+      operationId: updatePullRule
+      parameters:
+        - $ref: '#/components/parameters/PullRuleIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PullRuleInput'
+      responses:
+        '200':
+          description: Pull rule updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/PullRule'
+                  timestamp:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      tags: [Pull Rules]
+      summary: Delete pull rule
+      operationId: deletePullRule
+      parameters:
+        - $ref: '#/components/parameters/PullRuleIdPath'
+      responses:
+        '204':
+          description: Pull rule deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================
+  # FORM SCHEMAS API
+  # ============================================================
+  /form-schemas/{entityType}:
+    get:
+      tags: [Form Schemas]
+      summary: Get form schema for entity type
+      description: Returns dynamic form configuration for specified entity
+      operationId: getFormSchema
+      parameters:
+        - name: entityType
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - global-settings
+              - application
+              - interface
+              - pull-rule
+              - republish-rule
+              - dvr-rule
+          description: Entity type to get form schema for
+      responses:
+        '200':
+          description: Form schema retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/FormSchema'
+                  timestamp:
+                    type: string
+                    format: date-time
+        '404':
+          description: Schema not found for entity type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+# ============================================================
+# COMPONENTS
+# ============================================================
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ServerIdPath:
+      name: serverId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Server unique identifier
+
+    InterfaceIdPath:
+      name: interfaceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Interface unique identifier
+
+    PullRuleIdPath:
+      name: pullRuleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Pull rule unique identifier
+
+  schemas:
+    # ========================================
+    # Server Context Schemas
+    # ========================================
+    ServerContext:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        hostname:
+          type: string
+        port:
+          type: integer
+        status:
+          type: string
+          enum: [online, offline, unknown]
+        version:
+          type: string
+          nullable: true
+        last_seen:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, name, hostname, port, status]
+
+    # ========================================
+    # Global Settings Schemas
+    # ========================================
+    GlobalSettings:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        server_id:
+          type: string
+          format: uuid
+        push_login:
+          type: string
+          nullable: true
+        push_password:
+          type: string
+          nullable: true
+          writeOnly: true
+        protocols:
+          type: array
+          items:
+            type: string
+            enum:
+              - HLS
+              - HLS (fMP4, CMAF)
+              - WebRTC (WHEP)
+              - RTMP
+              - RTSP
+              - MPEG-2 TS
+              - Icecast
+              - DASH
+              - SLDP Low Latency
+          minItems: 1
+        chunk_duration:
+          type: integer
+          minimum: 1
+          maximum: 60
+          default: 4
+          description: Chunk duration in seconds
+        chunk_count:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 3
+          description: Number of chunks to maintain
+        dash_template:
+          type: string
+          enum: [time-based, number-based]
+          default: time-based
+        dvb_subtitles:
+          type: boolean
+          default: false
+        low_latency_hls:
+          type: boolean
+          default: false
+        hls_part_duration:
+          type: integer
+          nullable: true
+          minimum: 200
+          maximum: 1000
+          description: HLS part duration in milliseconds (low-latency mode)
+        applied_server_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, server_id, protocols, chunk_duration, chunk_count]
+
+    GlobalSettingsInput:
+      type: object
+      properties:
+        push_login:
+          type: string
+          nullable: true
+          minLength: 3
+          maxLength: 50
+        push_password:
+          type: string
+          nullable: true
+          minLength: 8
+          maxLength: 100
+        protocols:
+          type: array
+          items:
+            type: string
+            enum:
+              - HLS
+              - HLS (fMP4, CMAF)
+              - WebRTC (WHEP)
+              - RTMP
+              - RTSP
+              - MPEG-2 TS
+              - Icecast
+              - DASH
+              - SLDP Low Latency
+          minItems: 1
+        chunk_duration:
+          type: integer
+          minimum: 1
+          maximum: 60
+        chunk_count:
+          type: integer
+          minimum: 1
+          maximum: 20
+        dash_template:
+          type: string
+          enum: [time-based, number-based]
+        dvb_subtitles:
+          type: boolean
+        low_latency_hls:
+          type: boolean
+        hls_part_duration:
+          type: integer
+          nullable: true
+          minimum: 200
+          maximum: 1000
+      required: [protocols, chunk_duration, chunk_count]
+
+    # ========================================
+    # Interface Schemas
+    # ========================================
+    Interface:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        server_id:
+          type: string
+          format: uuid
+        protocol:
+          type: string
+          enum: [RTMP, RTSP, Icecast]
+        ip_address:
+          type: string
+          default: "0.0.0.0"
+          description: IP address or "0.0.0.0" for any
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        enabled:
+          type: boolean
+          default: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, server_id, protocol, ip_address, port, enabled]
+
+    InterfaceInput:
+      type: object
+      properties:
+        protocol:
+          type: string
+          enum: [RTMP, RTSP, Icecast]
+        ip_address:
+          type: string
+          default: "0.0.0.0"
+          pattern: '^(\d{1,3}\.){3}\d{1,3}$'
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        enabled:
+          type: boolean
+          default: true
+      required: [protocol, port]
+
+    # ========================================
+    # Pull Rule Schemas
+    # ========================================
+    PullRule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        server_id:
+          type: string
+          format: uuid
+        application_id:
+          type: string
+          format: uuid
+        protocol:
+          type: string
+          enum: [RTMP, RTSP, Icecast]
+        source_url:
+          type: string
+          format: uri
+          example: "rtmp://source.example.com/live/stream"
+        fallback_urls:
+          type: array
+          items:
+            type: string
+            format: uri
+        output_stream_name:
+          type: string
+          pattern: '^[a-zA-Z0-9_-]+$'
+        idle_timeout:
+          type: integer
+          minimum: 10
+          maximum: 3600
+          default: 30
+          description: Timeout in seconds before considering stream idle
+        enabled:
+          type: boolean
+          default: true
+        tags:
+          type: array
+          items:
+            type: string
+          maxItems: 20
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, server_id, application_id, protocol, source_url, output_stream_name]
+
+    PullRuleInput:
+      type: object
+      properties:
+        application_id:
+          type: string
+          format: uuid
+        protocol:
+          type: string
+          enum: [RTMP, RTSP, Icecast]
+        source_url:
+          type: string
+          format: uri
+        fallback_urls:
+          type: array
+          items:
+            type: string
+            format: uri
+        output_stream_name:
+          type: string
+          pattern: '^[a-zA-Z0-9_-]+$'
+        idle_timeout:
+          type: integer
+          minimum: 10
+          maximum: 3600
+        enabled:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+          maxItems: 20
+      required: [application_id, protocol, source_url, output_stream_name]
+
+    # ========================================
+    # Form Schema Types
+    # ========================================
+    FormSchema:
+      type: object
+      properties:
+        entity_type:
+          type: string
+          enum:
+            - global-settings
+            - application
+            - interface
+            - pull-rule
+            - republish-rule
+            - dvr-rule
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FormField'
+        validation:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationRule'
+        dependencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldDependency'
+      required: [entity_type, fields]
+
+    FormField:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [text, password, number, checkbox, dropdown, multiselect, tags, array, textarea]
+        label:
+          type: string
+        description:
+          type: string
+          nullable: true
+        placeholder:
+          type: string
+          nullable: true
+        required:
+          type: boolean
+        default_value:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: array
+            - type: "null"
+        options:
+          type: array
+          items:
+            type: object
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              disabled:
+                type: boolean
+            required: [value, label]
+          nullable: true
+        data_source:
+          type: string
+          enum: [servers, applications]
+          nullable: true
+        validation:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationRule'
+        grid_column_span:
+          type: integer
+          minimum: 1
+          maximum: 12
+          default: 12
+        order:
+          type: integer
+          minimum: 1
+      required: [id, name, type, label, required]
+
+    ValidationRule:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [required, minLength, maxLength, pattern, min, max, email, url]
+        value:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+        message:
+          type: string
+      required: [type, message]
+
+    FieldDependency:
+      type: object
+      properties:
+        source_field:
+          type: string
+        target_field:
+          type: string
+        condition:
+          type: object
+          properties:
+            operator:
+              type: string
+              enum: [equals, notEquals, contains, in]
+            value:
+              oneOf:
+                - type: string
+                - type: number
+                - type: boolean
+                - type: array
+          required: [operator, value]
+        action:
+          type: string
+          enum: [show, hide, enable, disable]
+      required: [source_field, target_field, condition, action]
+
+    # ========================================
+    # Error Schemas
+    # ========================================
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: "VALIDATION_ERROR"
+            message:
+              type: string
+              example: "Validation failed for one or more fields"
+            details:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+              example:
+                protocols: ["At least one protocol must be selected"]
+                port: ["Port must be between 1 and 65535"]
+        timestamp:
+          type: string
+          format: date-time
+      required: [success, error, timestamp]
+
+  responses:
+    UnauthorizedError:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: "UNAUTHORIZED"
+              message: "Valid authentication token required"
+            timestamp: "2025-10-18T13:45:00Z"
+
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: "NOT_FOUND"
+              message: "Requested resource does not exist"
+            timestamp: "2025-10-18T13:45:00Z"
+
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: "VALIDATION_ERROR"
+              message: "Validation failed for one or more fields"
+              details:
+                protocols: ["At least one protocol must be selected"]
+                chunk_duration: ["Must be between 1 and 60 seconds"]
+            timestamp: "2025-10-18T13:45:00Z"
+
+    ConflictError:
+      description: Resource conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: "CONFLICT"
+              message: "Interface with this protocol and port already exists"
+            timestamp: "2025-10-18T13:45:00Z"

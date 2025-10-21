@@ -17,8 +17,8 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { ApplicationList } from '../components/applications/ApplicationList';
-import { ApplicationForm } from '../components/applications/ApplicationForm';
 import { ApplicationDetail } from '../components/applications/ApplicationDetail';
+import { DynamicForm } from '../components/forms/DynamicForm';
 import {
   useApplicationsByServer,
   useCreateApplication,
@@ -105,8 +105,12 @@ export function ApplicationsPage() {
       } else {
         await createMutation.mutateAsync({ serverId: selectedServerId, data });
       }
+      setFormOpen(false);
+      setSelectedApplication(null);
+      setActionError('');
     } catch (err) {
-      throw err; // Let the form handle the error
+      setActionError(getErrorMessage(err));
+      throw err; // Let the form also handle the error
     }
   };
 
@@ -188,13 +192,25 @@ export function ApplicationsPage() {
         />
       )}
 
-      <ApplicationForm
-        open={formOpen}
-        application={selectedApplication}
-        onClose={() => setFormOpen(false)}
-        onSubmit={handleFormSubmit}
-        isSubmitting={createMutation.isPending || updateMutation.isPending}
-      />
+      <Dialog open={formOpen} onClose={() => setFormOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle>
+          {selectedApplication ? 'Edit Application' : 'Add New Application'}
+        </DialogTitle>
+        <DialogContent>
+          {actionError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {actionError}
+            </Alert>
+          )}
+          <DynamicForm
+            entityType="application"
+            defaultValues={selectedApplication || undefined}
+            onSubmit={handleFormSubmit}
+            submitLabel={selectedApplication ? 'Update' : 'Create'}
+            onCancel={() => setFormOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
 
       <ApplicationDetail
         open={detailOpen}

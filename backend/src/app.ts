@@ -12,6 +12,12 @@ import serverRoutes from './routes/serverRoutes';
 import applicationRoutes from './routes/applicationRoutes';
 import streamRoutes from './routes/streamRoutes';
 import nimbleRoutes from './routes/nimbleRoutes';
+import formSchemaRoutes from './api/formSchemas';
+import globalSettingsRoutes from './api/globalSettings';
+import interfaceRoutes from './api/interfaces';
+import pullRuleRoutes from './api/pullRules';
+import republishRuleRoutes from './api/republishRules';
+import dvrRuleRoutes from './api/dvrRules';
 
 /**
  * Express Application Setup
@@ -73,6 +79,12 @@ export function createApp(): Application {
   app.use('/api/applications', applicationRoutes);
   app.use('/api/streams', streamRoutes);
   app.use('/api/nimble', nimbleRoutes);
+  app.use('/api', formSchemaRoutes);
+  app.use('/api', globalSettingsRoutes);
+  app.use('/api', interfaceRoutes);
+  app.use('/api', pullRuleRoutes);
+  app.use('/api', republishRuleRoutes);
+  app.use('/api', dvrRuleRoutes);
 
   // 404 handler (must be after all routes)
   app.use(notFoundHandler);

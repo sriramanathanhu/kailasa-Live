@@ -8,6 +8,8 @@ Auto-generated from all feature plans. Last updated: 2025-10-16
 - React 18.x + Vite 5.x (Frontend)
 - PostgreSQL 15+ with Prisma ORM
 - Material-UI v5
+- TypeScript 5.x, React 18.x (001-kailasa-live-streaming)
+- PostgreSQL 15+ via backend REST API (no direct frontend database access) (001-kailasa-live-streaming)
 
 ## Project Structure
 ```
@@ -76,9 +78,9 @@ sudo systemctl reload caddy
 - **Health Check**: https://live.ecitizen.media/health
 
 ## Recent Changes
+- 001-kailasa-live-streaming: Added TypeScript 5.x, React 18.x
 - 001-kailasa-live-streaming: Full MVP implementation (Phase 1 + 2 + frontend)
 - Port allocation: Backend 3000, Frontend dev 5100
-- Caddy configuration: Reverse proxy with automatic HTTPS
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->

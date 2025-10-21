@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
-import { Box } from '@mui/material';
+import { Outlet, useLocation, Link as RouterLink } from 'react-router-dom';
+import { Box, Breadcrumbs, Link, Typography } from '@mui/material';
 import { AppBar } from './AppBar';
 import { Sidebar } from './Sidebar';
+import { useServerContext } from '../../hooks/useServerContext';
 
 /**
  * Main Layout Component
@@ -10,6 +11,48 @@ import { Sidebar } from './Sidebar';
  */
 
 const SIDEBAR_WIDTH = 240;
+
+/**
+ * AppBreadcrumbs Component
+ * Shows navigation breadcrumbs: Home > ServerName > CurrentPage
+ */
+function AppBreadcrumbs() {
+  const location = useLocation();
+  const { serverName } = useServerContext();
+
+  const pathParts = location.pathname.split('/').filter(Boolean);
+
+  // Don't show breadcrumbs on dashboard
+  if (pathParts.length === 0) {
+    return null;
+  }
+
+  // Get the current page name
+  const currentPage = pathParts[pathParts.length - 1];
+  const pageTitle = currentPage
+    .split('-')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+
+  return (
+    <Breadcrumbs sx={{ mb: 2 }}>
+      <Link component={RouterLink} to="/" underline="hover" color="inherit">
+        Home
+      </Link>
+      {serverName && pathParts.includes('servers') && (
+        <Link component={RouterLink} to="/servers" underline="hover" color="inherit">
+          {serverName}
+        </Link>
+      )}
+      {pathParts.length > 0 && pathParts[0] !== 'servers' && (
+        <Typography color="text.primary">{pageTitle}</Typography>
+      )}
+      {pathParts.length > 2 && (
+        <Typography color="text.primary">{pageTitle}</Typography>
+      )}
+    </Breadcrumbs>
+  );
+}
 
 export function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -40,6 +83,7 @@ export function MainLayout() {
             }),
         }}
       >
+        <AppBreadcrumbs />
         <Outlet />
       </Box>
     </Box>

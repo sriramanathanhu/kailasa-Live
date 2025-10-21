@@ -51,6 +51,11 @@ model Server {
   nimbleConfig        NimbleConfig?
   nimbleConfigBackups NimbleConfigBackup[]
   nimbleSyncLogs      NimbleSyncLog[]
+  globalSettings      GlobalSettings?
+  interfaces          Interface[]
+  pullRules           PullRule[]
+  republishRules      RepublishRule[]
+  dvrRules            DVRRule[]
 
   @@map("servers")
 }
@@ -79,9 +84,12 @@ model Application {
   updatedAt   DateTime          @updatedAt @map("updated_at")
 
   // Relations
-  server    Server     @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  streams   Stream[]
-  auditLogs AuditLog[]
+  server         Server          @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  streams        Stream[]
+  auditLogs      AuditLog[]
+  pullRules      PullRule[]
+  republishRules RepublishRule[]
+  dvrRules       DVRRule[]
 
   @@unique([serverId, name])
   @@index([serverId])
@@ -217,6 +225,11 @@ enum EntityType {
   INGEST_CONFIG
   CREDENTIALS
   USER
+  GLOBAL_SETTINGS
+  INTERFACE
+  PULL_RULE
+  REPUBLISH_RULE
+  DVR_RULE
 }
 
 enum AuditAction {
@@ -288,4 +301,108 @@ enum SyncStatus {
   SUCCESS
   FAILED
   ROLLED_BACK
+}
+
+// UI Redesign: New models for WMSPanel-style configuration
+
+// GlobalSettings model - Server-wide live streaming configuration
+model GlobalSettings {
+  id                String   @id @default(uuid())
+  serverId          String   @unique @map("server_id")
+  server            Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  pushLogin         String?  @map("push_login") @db.VarChar(100)
+  pushPassword      String?  @map("push_password") @db.VarChar(255) // Encrypted with AES-256
+  protocols         String[] @default([])
+  chunkDuration     Int      @default(4) @map("chunk_duration") // seconds
+  chunkCount        Int      @default(3) @map("chunk_count") // number of chunks
+  dashTemplate      String   @default("time-based") @map("dash_template") @db.VarChar(50)
+  dvbSubtitles      Boolean  @default(false) @map("dvb_subtitles")
+  lowLatencyHls     Boolean  @default(false) @map("low_latency_hls")
+  hlsPartDuration   Int?     @map("hls_part_duration") // milliseconds
+  appliedServerIds  String[] @default([]) @map("applied_server_ids")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([serverId])
+  @@map("global_settings")
+}
+
+// Interface model - Network interface configuration
+model Interface {
+  id          String   @id @default(uuid())
+  serverId    String   @map("server_id")
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  type        String   @db.VarChar(20) // 'NETWORK' | 'MANAGEMENT' | 'STORAGE'
+  ipAddress   String   @map("ip_address") @db.VarChar(45)
+  port        Int
+  protocol    String   @db.VarChar(20)
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([serverId])
+  @@map("interfaces")
+}
+
+// PullRule model - Pull stream configuration rules
+model PullRule {
+  id            String      @id @default(uuid())
+  serverId      String      @map("server_id")
+  applicationId String      @map("application_id")
+  server        Server      @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  name          String      @db.VarChar(100)
+  sourceUrl     String      @map("source_url") @db.Text
+  protocols     String[]    @default([])
+  priority      Int         @default(0)
+  enabled       Boolean     @default(true)
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  @@index([serverId])
+  @@index([applicationId])
+  @@map("pull_rules")
+}
+
+// RepublishRule model - Stream republishing configuration
+model RepublishRule {
+  id             String      @id @default(uuid())
+  serverId       String      @map("server_id")
+  applicationId  String      @map("application_id")
+  server         Server      @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  name           String      @db.VarChar(100)
+  sourceStream   String      @map("source_stream") @db.VarChar(100)
+  destinationUrl String      @map("destination_url") @db.Text
+  protocol       String      @db.VarChar(20) // 'RTMP' | 'RTSP' | 'SRT' | 'HLS' | 'MPEG-DASH'
+  enabled        Boolean     @default(true)
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  @@index([serverId])
+  @@index([applicationId])
+  @@map("republish_rules")
+}
+
+// DVRRule model - DVR recording configuration
+model DVRRule {
+  id              String      @id @default(uuid())
+  serverId        String      @map("server_id")
+  applicationId   String      @map("application_id")
+  server          Server      @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  application     Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  name            String      @db.VarChar(100)
+  streamName      String      @map("stream_name") @db.VarChar(100)
+  storagePath     String      @map("storage_path") @db.Text
+  retentionHours  Int         @default(168) @map("retention_hours") // 7 days default
+  segmentDuration Int         @default(3600) @map("segment_duration") // 1 hour segments in seconds
+  enabled         Boolean     @default(true)
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  @@index([serverId])
+  @@index([applicationId])
+  @@map("dvr_rules")
 }

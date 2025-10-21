@@ -72,16 +72,22 @@ export class NimbleClient {
       passwordEncrypted,
     });
 
+    // Determine authentication method
+    // If username is empty, treat password as API token
+    const useTokenAuth = !credentials.username || credentials.username === 'token';
+
     // Create axios instance with authentication
     this.axiosInstance = axios.create({
       baseURL: this.baseUrl,
       timeout: env.NIMBLE_API_TIMEOUT,
-      auth: {
+      auth: useTokenAuth ? undefined : {
         username: credentials.username,
         password: credentials.password,
       },
       headers: {
         'Content-Type': 'application/json',
+        // Add token authentication header if using token
+        ...(useTokenAuth && { 'Authorization': `Bearer ${credentials.password}` }),
       },
       // Allow self-signed certificates in development
       httpsAgent:

@@ -130,11 +130,12 @@ export function ServerForm({ open, server, onClose, onSubmit, isSubmitting }: Se
             onChange={handleChange('username')}
             required={!server}
             disabled={isSubmitting}
-            placeholder={server ? 'Leave empty to keep current' : ''}
+            placeholder={server ? 'Leave empty to keep current' : 'token'}
+            helperText="For token auth, use 'token' as username"
           />
 
           <TextField
-            label="Password"
+            label="Password / API Token"
             type="password"
             fullWidth
             margin="normal"
@@ -142,7 +143,8 @@ export function ServerForm({ open, server, onClose, onSubmit, isSubmitting }: Se
             onChange={handleChange('password')}
             required={!server}
             disabled={isSubmitting}
-            placeholder={server ? 'Leave empty to keep current' : ''}
+            placeholder={server ? 'Leave empty to keep current' : 'management_token from nimble.conf'}
+            helperText="Enter management_token from your Nimble configuration"
           />
         </DialogContent>
         <DialogActions>

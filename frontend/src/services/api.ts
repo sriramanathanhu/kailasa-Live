@@ -25,6 +25,7 @@ import type {
   NimbleConnectivityStatus,
   NimbleComprehensiveStats,
 } from '@shared/types/nimble';
+import type { FormSchema } from '../types/forms';
 
 /**
  * API Client Service
@@ -446,5 +447,171 @@ export const healthApi = {
     return response.data.data!;
   },
 };
+
+// ============================================================================
+// Form Schemas API
+// ============================================================================
+
+/**
+ * Fetch form schema for a specific entity type
+ */
+export async function fetchFormSchema(entityType: string): Promise<FormSchema> {
+  const response = await apiClient.get<ApiResponse<FormSchema>>(
+    `/api/form-schemas/${entityType}`
+  );
+  return response.data.data!;
+}
+
+/**
+ * Fetch server details by ID
+ */
+export async function fetchServer(serverId: string): Promise<Server> {
+  const response = await apiClient.get<ApiResponse<Server>>(
+    `/api/servers/${serverId}`
+  );
+  return response.data.data!;
+}
+
+// ============================================================================
+// Global Settings API
+// ============================================================================
+
+export async function fetchGlobalSettings(serverId: string): Promise<any> {
+  const response = await apiClient.get<ApiResponse<any>>(
+    `/api/servers/${serverId}/global-settings`
+  );
+  return response.data.data!;
+}
+
+export async function updateGlobalSettings(serverId: string, data: any): Promise<any> {
+  const response = await apiClient.put<ApiResponse<any>>(
+    `/api/servers/${serverId}/global-settings`,
+    data
+  );
+  return response.data.data!;
+}
+
+// ============================================================================
+// Interfaces API
+// ============================================================================
+
+export async function fetchInterfaces(serverId: string): Promise<any[]> {
+  const response = await apiClient.get<ApiResponse<any[]>>(
+    `/api/servers/${serverId}/interfaces`
+  );
+  return response.data.data!;
+}
+
+export async function fetchInterface(id: string): Promise<any> {
+  const response = await apiClient.get<ApiResponse<any>>(`/api/interfaces/${id}`);
+  return response.data.data!;
+}
+
+export async function createInterface(serverId: string, data: any): Promise<any> {
+  const response = await apiClient.post<ApiResponse<any>>(
+    `/api/servers/${serverId}/interfaces`,
+    data
+  );
+  return response.data.data!;
+}
+
+export async function updateInterface(id: string, data: any): Promise<any> {
+  const response = await apiClient.put<ApiResponse<any>>(`/api/interfaces/${id}`, data);
+  return response.data.data!;
+}
+
+export async function deleteInterface(id: string): Promise<void> {
+  await apiClient.delete(`/api/interfaces/${id}`);
+}
+
+// ============================================================================
+// Pull Rules API
+// ============================================================================
+
+export async function fetchPullRules(serverId: string, applicationId?: string): Promise<any[]> {
+  const params = applicationId ? { application_id: applicationId } : {};
+  const response = await apiClient.get<ApiResponse<any[]>>(
+    `/api/servers/${serverId}/pull-rules`,
+    { params }
+  );
+  return response.data.data!;
+}
+
+export async function createPullRule(serverId: string, data: any): Promise<any> {
+  const response = await apiClient.post<ApiResponse<any>>(
+    `/api/servers/${serverId}/pull-rules`,
+    data
+  );
+  return response.data.data!;
+}
+
+export async function updatePullRule(id: string, data: any): Promise<any> {
+  const response = await apiClient.put<ApiResponse<any>>(`/api/pull-rules/${id}`, data);
+  return response.data.data!;
+}
+
+export async function deletePullRule(id: string): Promise<void> {
+  await apiClient.delete(`/api/pull-rules/${id}`);
+}
+
+// ============================================================================
+// Republish Rules API
+// ============================================================================
+
+export async function fetchRepublishRules(serverId: string, applicationId?: string): Promise<any[]> {
+  const params = applicationId ? { application_id: applicationId } : {};
+  const response = await apiClient.get<ApiResponse<any[]>>(
+    `/api/servers/${serverId}/republish-rules`,
+    { params }
+  );
+  return response.data.data!;
+}
+
+export async function createRepublishRule(serverId: string, data: any): Promise<any> {
+  const response = await apiClient.post<ApiResponse<any>>(
+    `/api/servers/${serverId}/republish-rules`,
+    data
+  );
+  return response.data.data!;
+}
+
+export async function updateRepublishRule(id: string, data: any): Promise<any> {
+  const response = await apiClient.put<ApiResponse<any>>(`/api/republish-rules/${id}`, data);
+  return response.data.data!;
+}
+
+export async function deleteRepublishRule(id: string): Promise<void> {
+  await apiClient.delete(`/api/republish-rules/${id}`);
+}
+
+// ============================================================================
+// DVR Rules API
+// ============================================================================
+
+export async function fetchDVRRules(serverId: string, applicationId?: string): Promise<any[]> {
+  const params = applicationId ? { application_id: applicationId } : {};
+  const response = await apiClient.get<ApiResponse<any[]>>(
+    `/api/servers/${serverId}/dvr-rules`,
+    { params }
+  );
+  return response.data.data!;
+}
+
+export async function createDVRRule(serverId: string, data: any): Promise<any> {
+  const response = await apiClient.post<ApiResponse<any>>(
+    `/api/servers/${serverId}/dvr-rules`,
+    data
+  );
+  return response.data.data!;
+}
+
+export async function updateDVRRule(id: string, data: any): Promise<any> {
+  const response = await apiClient.put<ApiResponse<any>>(`/api/dvr-rules/${id}`, data);
+  return response.data.data!;
+}
+
+export async function deleteDVRRule(id: string): Promise<void> {
+  await apiClient.delete(`/api/dvr-rules/${id}`);
+}
 
 export default apiClient;
